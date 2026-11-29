@@ -13,6 +13,7 @@ Stack: Python 3.11, FastAPI, SQLAlchemy 2.0, PostgreSQL 15, Redis 7, React 19, V
 The storefront calls the services over HTTP with a JWT. Each service owns its own data and talks to the others through their APIs, never through their tables.
 
 ![HLD](docs/HLD.png)
+![LLD](docs/LLD.png)
 
 | Service | Port | What it does | DSA used |
 |---|---|---|---|
