@@ -74,6 +74,7 @@ export default function ProductSearch() {
   const [query, setQuery]                     = useState('')
   const [results, setResults]                 = useState(MOCK.products)
   const [loading, setLoading]                 = useState(false)
+  const [smartUsed, setSmartUsed]             = useState(false)
   const [visible, setVisible]                 = useState(PAGE_SIZE)
   const [showMobileFilters, setShowMobileFilters] = useState(false)
   const [selectedCategory, setSelectedCategory]   = useState('All')
@@ -96,6 +97,7 @@ export default function ProductSearch() {
     clearTimeout(searchTimerRef.current)
     searchTimerRef.current = setTimeout(async () => {
       let matched = []
+      let usedSmart = false
       const t0 = performance.now()
       
       try {
@@ -103,6 +105,13 @@ export default function ProductSearch() {
           matched = await productApi.search(q, cat === 'All' ? '' : cat)
           window.__lastTrieTime = (performance.now() - t0).toFixed(4)
           window.__lastQuery = q
+          if (matched.length === 0) {
+            try {
+              matched = await productApi.smartSearch(q)
+              usedSmart = matched.length > 0
+            } catch { /* keep the empty result */ }
+          }
+        
         } else {
           const res = await productApi.getAll(1, 200, cat === 'All' ? '' : cat)
           matched = res.products || []
@@ -145,7 +154,9 @@ export default function ProductSearch() {
       if (sort === 'price-asc')  matched = [...matched].sort((a, b) => a.price - b.price)
       if (sort === 'price-desc') matched = [...matched].sort((a, b) => b.price - a.price)
       if (sort === 'rating')     matched = [...matched].sort((a, b) => (b.rating || 4.5) - (a.rating || 4.5))
+      
 
+      setSmartUsed(usedSmart)
       setResults(matched)
       setVisible(PAGE_SIZE)
       setLoading(false)
@@ -178,11 +189,9 @@ export default function ProductSearch() {
         <div>
           <div className="flex items-center gap-2 mb-1 flex-wrap">
             <span className="text-xs font-black text-violet-700 bg-violet-50 border border-violet-200 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-              ⚡ Trie Search {window.__lastTrieTime ? `${window.__lastTrieTime}ms` : 'Active'}
+              ⚡ Search {window.__lastTrieTime ? `${Number(window.__lastTrieTime).toFixed(1)} ms` : 'ready'}
             </span>
-            <span className="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-              🛡️ Bloom Filter Guard {window.__bloomBlocked || 0} Blocked
-            </span>
+            
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
             {selectedCategory !== 'All' ? selectedCategory : 'All Products'}
@@ -190,7 +199,7 @@ export default function ProductSearch() {
           <p className="text-slate-400 text-xs font-medium mt-1">
             {loading
               ? 'Searching catalog…'
-              : `${results.length} product${results.length !== 1 ? 's' : ''}${query ? ` for "${query}"` : ''}`
+              : `${results.length} product${results.length !== 1 ? 's' : ''}${query ? (smartUsed ? ` closest to "${query}"` : ` for "${query}"`) : ''}`
             }
           </p>
         </div>

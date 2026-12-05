@@ -87,6 +87,10 @@ export const productApi = {
   search: (query, category = '') =>
     apiFetch(`${SERVICES.products}/products/search?q=${encodeURIComponent(query)}&category=${encodeURIComponent(category)}`),
 
+    /** Closest-match search (TF-IDF): used when the normal search finds nothing */
+  smartSearch: (query) =>
+    apiFetch(`${SERVICES.products}/products/smart-search?q=${encodeURIComponent(query)}`),
+  
   /** Get all products with pagination & category filter */
   getAll: (page = 1, limit = 50, category = '') =>
     apiFetch(`${SERVICES.products}/products?page=${page}&limit=${limit}&category=${encodeURIComponent(category)}`),
