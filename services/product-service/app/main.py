@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import text
 
 from . import models
+from .smart_search import SmartIndex
 from . import database
 from .database import engine, get_db, init_db
 from shared.dsa.trie import Trie
@@ -229,6 +230,38 @@ def search_products(q: str = "", category: Optional[str] = None, db: Session = D
         }
         for p in products
     ]
+
+_smart = {"key": None, "index": None}
+
+
+@app.get("/products/smart-search")
+def smart_search(q: str = "", limit: int = 10, db: Session = Depends(get_db)):
+    """
+    Closest-match search: TF-IDF vectors + cosine similarity (see smart_search.py).
+    Finds "headfones" (typo) or "earphones" (synonym) when a plain LIKE search finds nothing.
+    """
+    q = q.strip()
+    if not q:
+        return []
+    limit = max(1, min(limit, 40))
+    rows = db.query(models.Product).all()
+    key = (len(rows), max((p.id for p in rows), default=0))
+    if _smart["key"] != key:  # rebuild the index only when products were added
+        _smart["index"] = SmartIndex([
+            {"id": p.id, "name": p.name, "category": p.category or "", "description": p.description or ""}
+            for p in rows
+        ])
+        _smart["key"] = key
+    by_id = {p.id: p for p in rows}
+    out = []
+    for hit in _smart["index"].search(q, limit):
+        p = by_id[hit["id"]]  # price and stock are read fresh from the database
+        out.append({
+            "id": p.id, "name": p.name, "description": p.description, "price": p.price,
+            "stock": p.stock, "category": p.category, "image_url": p.image_url,
+            "rating": p.rating or 4.5, "score": hit["score"],
+        })
+    return out
 
 @app.get("/exists/{product_id}")
 def check_exists(product_id: int):
