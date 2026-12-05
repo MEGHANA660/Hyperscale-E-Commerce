@@ -17,7 +17,7 @@ The storefront calls the services over HTTP with a JWT. Each service owns its ow
 
 | Service | Port | What it does | DSA used |
 |---|---|---|---|
-| product | 5002 | Catalogue and stock (reserve / release) | Trie, Bloom filter |
+| product | 5002 | Catalogue, stock (reserve / release), search | Trie, Bloom filter, TF-IDF |
 | user | 5001 | Accounts, login, profiles | LRU cache |
 | order | 5004 | Orders, checkout flow, delivery queue | Min-Heap |
 | payment | 5010 | Simulated charges and refunds | none |
@@ -29,7 +29,7 @@ Checkout works like this:
 1. The order service saves the order as `pending`.
 2. It reserves stock for every item through the product service (one atomic `UPDATE ... WHERE stock >= qty`, so two buyers cannot take the last item).
 3. It charges through the payment service, using an idempotency key so a retry never charges twice.
-4. It marks the order `paid` and puts it in the Min-Heap queue.
+4. It marks the order `paid` (or `cod_pending` for cash on delivery) and puts it in the Min-Heap queue.
 
 If any step fails, the stock is put back and the order is marked failed. Orders that get stuck are cleaned up by a background job.
 
@@ -41,6 +41,7 @@ The repo also has some older prototype folders (`cart_service`, `auth-service`, 
 |---|---|---|
 | Trie | product | search autocomplete |
 | Bloom filter | product | skipping the database for product ids that don't exist |
+| TF-IDF + cosine similarity | product | closest-match search when normal search finds nothing |
 | LRU cache | user | fast profile lookups |
 | Min-Heap | order | Express orders before Priority before Standard |
 | Graph BFS | recommendation | related products |
@@ -49,7 +50,7 @@ The repo also has some older prototype folders (`cart_service`, `auth-service`, 
 
 ### Benchmarks
 
-I timed each one in memory against the simple version, using `benchmarks/performance_tests.py`. The raw numbers are in `benchmarks/results.csv`. These are small tests on made-up data, not load tests.
+I timed each one in memory against the simple version, using `benchmarks/performance_tests.py`. The raw numbers are in `benchmarks/results.csv`. These are small tests on made-up data, not load tests. The Performance page in the storefront shows these same measured numbers.
 
 | | Simple version | Mine | Speed-up |
 |---|---|---|---|
@@ -59,6 +60,20 @@ I timed each one in memory against the simple version, using `benchmarks/perform
 | Graph BFS | naive search | BFS | about 6x |
 
 The Bloom filter row in the CSV is a count (about 54% of lookups for invalid ids never hit the database), not a speed-up. The LRU cache row uses fixed timings I put in by hand, so ignore it, it is only an estimate.
+
+### Smart search
+
+If the normal search returns nothing (for example "headfones" or "laptap bag"), the storefront asks `GET /products/smart-search`, which shows the closest products instead. It is plain TF-IDF with cosine similarity over words and character trigrams, plus a very small synonym list. It is not an LLM and there is no model to train.
+
+I checked it with `benchmarks/smart_search_eval.py`, using 30 queries I wrote myself (typos, synonyms, vague wording), and the results are in `benchmarks/smart_search_eval.csv`:
+
+| | Found the right product |
+|---|---|
+| Normal `LIKE` search | 9 of 30 |
+| Smart search, first result | 27 of 30 |
+| Smart search, in the top 3 | 28 of 30 |
+
+This is a small test set I made, so treat it as a sanity check, not a proper benchmark.
 
 ## What works
 
@@ -80,12 +95,12 @@ Security and bug fixes (more detail in the commit history)
 Storefront
 - 158 products in 7 categories, generated from one script (`tools/build_catalog.py`).
 - Each product shows a generated icon picture by default. If you save a photo as `frontend/public/products/<product id>.jpg`, it is used instead.
-- Search with filters, sorting and paging, a cart with the discount picker, login, and a profile page with order history and wishlist.
+- Search with filters, sorting and paging, autocomplete, the closest-match fallback above, a cart with the discount picker, login, and a profile page with order history and wishlist.
 - If the backend is not running, the storefront shows built-in demo data and a red "offline" banner so it is clear the data is not real.
 
 ## Tests and CI
 
-- 204 backend tests: `python -m pytest tests -q`
+- 211 backend tests: `python -m pytest tests -q`
 - 11 frontend unit tests (image fallback, login session, offline detection): `cd frontend && npm test`
 
 Bugs I ran into and how I fixed them are written up in [DEBUGGING.md](DEBUGGING.md).
@@ -103,11 +118,14 @@ npm run dev
 
 Test card for the fake payment: `4242 4242 4242 4242`, expiry `12/30`, CVV `123`, OTP `123456`.
 
+To rerun the smart search check: `python benchmarks/smart_search_eval.py`
+
 ## Known limitations
 
 - Payments are simulated.
 - The server only range-checks the order total, it does not work out the exact discount itself.
 - If a payment succeeds after a timeout and the follow-up lookup also fails, it is only logged.
+- Smart search is TF-IDF with a tiny synonym list, tested on 30 queries I wrote. It is not an LLM.
 - Most products still use the generated picture instead of a real photo.
 - The home page category tiles use external stock images.
 - The frontend has unit tests only, no component or end-to-end tests.
