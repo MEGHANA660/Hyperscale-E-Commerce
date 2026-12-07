@@ -13,11 +13,35 @@ Stack: Python 3.11, FastAPI, SQLAlchemy 2.0, PostgreSQL 15, Redis 7, React 19, V
 The storefront calls the services over HTTP with a JWT. Each service owns its own data and talks to the others through their APIs, never through their tables.
 
 ![HLD](docs/HLD.png)
+
+**HLD (High Level Design)** is the big picture, like a map of the whole system:
+
+- The customer uses the React website (built with Vite and Tailwind).
+- The website talks to six small backend programs called services, using HTTP and a JWT login token.
+- The six services are product, user, order, payment, recommendation and analytics. Each one does one job.
+- When someone buys, the order service asks the product service to reserve the stock (arrow 1). Then it asks the payment service to charge (arrow 2).
+- All data is stored in PostgreSQL. Redis keeps a quick copy of product data (the cache).
+- The services never read each other's tables. They ask each other through their APIs.
+- If the payment fails, the order service puts the reserved stock back.
+- Docker Compose runs everything together.
+- GitHub Actions runs the tests and then builds the images and stores them in GitHub Container Registry.
+
+
 ![LLD](docs/LLD.png)
+
+**LLD (Low Level Design)** zooms into one part, the checkout in the order service, step by step:
+1. The customer clicks Place order. If the same request was already sent, the old order is returned, so no second order is made.
+2. The total is checked against the real product prices. If it is wrong, the order is rejected.
+3. The order is saved as `pending`.
+4. The product service reserves the stock. If there isn't enough, anything reserved is put back and the order fails.
+5. If it is cash on delivery, nothing is charged and the status is `cod_pending`.
+6. Otherwise the payment service charges the customer. If that fails, the stock is put back and the status is `payment_failed`.
+7. If it worked, the status becomes `paid` and the order is pushed into the Min-Heap queue (Express, then Priority, then Standard).
+
 
 | Service | Port | What it does | DSA used |
 |---|---|---|---|
-| product | 5002 | Catalogue, stock (reserve / release), search | Trie, Bloom filter, TF-IDF |
+| product | 5002 | Catalogue, stock (reserve / release), search | Trie, Bloom filter, embeddings + TF-IDF |
 | user | 5001 | Accounts, login, profiles | LRU cache |
 | order | 5004 | Orders, checkout flow, delivery queue | Min-Heap |
 | payment | 5010 | Simulated charges and refunds | none |
@@ -41,7 +65,7 @@ The repo also has some older prototype folders (`cart_service`, `auth-service`, 
 |---|---|---|
 | Trie | product | search autocomplete |
 | Bloom filter | product | skipping the database for product ids that don't exist |
-| TF-IDF + cosine similarity | product | closest-match search when normal search finds nothing |
+| Sentence embeddings, TF-IDF fallback | product | closest-match search when normal search finds nothing |
 | LRU cache | user | fast profile lookups |
 | Min-Heap | order | Express orders before Priority before Standard |
 | Graph BFS | recommendation | related products |
@@ -63,17 +87,22 @@ The Bloom filter row in the CSV is a count (about 54% of lookups for invalid ids
 
 ### Smart search
 
-If the normal search returns nothing (for example "headfones" or "laptap bag"), the storefront asks `GET /products/smart-search`, which shows the closest products instead. It is plain TF-IDF with cosine similarity over words and character trigrams, plus a very small synonym list. It is not an LLM and there is no model to train.
+If the normal search returns nothing (for example "headfones" or "laptap bag"), the storefront asks `GET /products/smart-search`, which shows the closest products instead. There are two engines, and every result says which one answered (`engine`):
 
-I checked it with `benchmarks/smart_search_eval.py`, using 30 queries I wrote myself (typos, synonyms, vague wording), and the results are in `benchmarks/smart_search_eval.csv`:
+- **Embeddings (used when available).** A small pre-trained sentence-embedding model (`all-MiniLM-L6-v2`, run locally with `fastembed`) turns each product and the query into a vector, and products are ranked by cosine similarity. I did not train the model, I only use it. It is baked into the product-service Docker image, so nothing is downloaded while the service runs, and there is no API key.
+- **TF-IDF (fallback).** Weighted words plus 3-letter chunks, cosine similarity and a very small synonym list. It is used if the model is missing, so search never breaks because of this feature.
 
-| | Found the right product |
-|---|---|
-| Normal `LIKE` search | 9 of 30 |
-| Smart search, first result | 27 of 30 |
-| Smart search, in the top 3 | 28 of 30 |
+It is not an LLM and there is no chat.
 
-This is a small test set I made, so treat it as a sanity check, not a proper benchmark.
+I compared the three approaches with `benchmarks/smart_search_eval.py`, using 30 queries I wrote myself (mostly typos, some synonyms). The per-query results are in `benchmarks/smart_search_eval.csv`:
+
+| | Right product first | Right product in top 3 |
+|---|---|---|
+| Normal `LIKE` search | 9 of 30 | 9 of 30 |
+| TF-IDF | 27 of 30 | 28 of 30 |
+| Embeddings | 22 of 30 | 26 of 30 |
+
+On this test set embeddings did worse than TF-IDF. Most of my queries are misspellings, and a sentence model handles a misspelt word poorly (for example "headfones" returned a shampoo, and "sneekers" and "sunglases" returned nothing), while TF-IDF matches letter chunks. Embeddings are there for queries about meaning, where no word matches, which this test set does not measure. The queries are ones I wrote, so treat all of this as a sanity check, not a proper benchmark. Known misses for both engines: "jeens" and "mobile charjer".
 
 ## What works
 
@@ -100,7 +129,7 @@ Storefront
 
 ## Tests and CI
 
-- 211 backend tests: `python -m pytest tests -q`
+- 217 backend tests: `python -m pytest tests -q`
 - 11 frontend unit tests (image fallback, login session, offline detection): `cd frontend && npm test`
 
 Bugs I ran into and how I fixed them are written up in [DEBUGGING.md](DEBUGGING.md).
@@ -118,14 +147,15 @@ npm run dev
 
 Test card for the fake payment: `4242 4242 4242 4242`, expiry `12/30`, CVV `123`, OTP `123456`.
 
-To rerun the smart search check: `python benchmarks/smart_search_eval.py`
+To rerun the smart search check: `pip install fastembed`, then `python benchmarks/smart_search_eval.py` (the first run downloads the model once).
 
 ## Known limitations
 
 - Payments are simulated.
 - The server only range-checks the order total, it does not work out the exact discount itself.
 - If a payment succeeds after a timeout and the follow-up lookup also fails, it is only logged.
-- Smart search is TF-IDF with a tiny synonym list, tested on 30 queries I wrote. It is not an LLM.
+- Smart search uses a pre-trained embedding model (not trained by me, not an LLM) with a TF-IDF fallback. It was tested on 30 queries I wrote, and on those the embeddings were worse than TF-IDF at typos. The embedding cut-off score is not tuned, and a very short or vague query can return nothing.
+- The embedding model makes the product-service image bigger and slower to build.
 - Most products still use the generated picture instead of a real photo.
 - The home page category tiles use external stock images.
 - The frontend has unit tests only, no component or end-to-end tests.
