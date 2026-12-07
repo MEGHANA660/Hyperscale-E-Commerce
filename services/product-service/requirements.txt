@@ -10,4 +10,5 @@ python-dotenv
 httpx
 python-multipart
 PyJWT==2.9.0
+fastembed==0.9.1
 
