@@ -1,31 +1,31 @@
-query,expected_in_name,like_found,smart_top1,smart_top3,first_result
-headfones,headphones,0,1,1,Over-Ear Wireless Headphones
-wireles earbuds,earbuds,0,0,1,Over-Ear Wireless Headphones
-smartwach,smartwatch,0,1,1,Smartwatch with Bluetooth Calling
-earphones,ear,1,1,1,Over-Ear Wireless Headphones
-sneekers,sneakers,0,1,1,Unisex Casual Sneakers
-running sneakers,running shoes,0,1,1,Men's Running Shoes
-hyaluronic serum,hyaluronic,0,1,1,Hyaluronic Acid Serum 30ml
-niacinamide,niacinamide,1,1,1,Niacinamide 10% Face Serum 30ml
-sunscren,sunscreen,0,1,1,Sunscreen SPF 50 PA+++ 50g
-sunglases,sunglasses,0,1,1,UV400 Sunglasses
-blutooth speker,speaker,0,1,1,Portable Bluetooth Speaker 10W
-gaming keybord,keyboard,0,1,1,"Mechanical Gaming Keyboard, RGB"
-wireless mous,mouse,1,1,1,"Wireless Mouse, Silent Click"
-laptop bakpack,backpack,0,1,1,Laptop Backpack 30L
-beard trimer,trimmer,0,1,1,Cordless Beard Trimmer
-moisturizer cream,moisturiser,0,1,1,Daily Moisturiser Gel Cream 100g
-shampo,shampoo,1,1,1,Argan Oil Shampoo 340ml
-mens wallet,wallet,0,1,1,Men's Leather Wallet
-denim jaket,jacket,0,1,1,Men's Denim Jacket
-pillow,pillow,1,1,1,Memory Foam Pillow
-saree,saree,1,1,1,Cotton Saree with Blouse Piece
-kurtha,kurta,0,1,1,Men's Cotton Kurta
-power bank,power bank,1,1,1,"10000mAh Power Bank, 22.5W"
-charger,charger,1,1,1,"65W GaN Fast Charger, 3 Ports"
-tv,tv,1,1,1,43 inch Full HD Smart LED TV
-jeens,jeans,0,0,0,
-lipbalm,lip balm,0,1,1,"SPF 15 Lip Balm, Pack of 2"
-silk sari,saree,0,1,1,Silk Blend Saree with Zari Border
-foam pilow,pillow,0,1,1,Memory Foam Pillow
-mobile charjer,charger,0,0,0,5G Smartphone 8GB/256GB
+query,expected_in_name,like_found,tfidf_top1,tfidf_top3,embed_top1,embed_top3,embed_first_result
+headfones,headphones,0,1,1,0,1,Argan Oil Shampoo 340ml
+wireles earbuds,earbuds,0,0,1,0,1,Wired Earphones with Mic
+smartwach,smartwatch,0,1,1,1,1,Smartwatch with Bluetooth Calling
+earphones,ear,1,1,1,1,1,Over-Ear Wireless Headphones
+sneekers,sneakers,0,1,1,0,0,
+running sneakers,running shoes,0,1,1,1,1,Men's Running Shoes
+hyaluronic serum,hyaluronic,0,1,1,1,1,Hyaluronic Acid Serum 30ml
+niacinamide,niacinamide,1,1,1,1,1,Niacinamide 10% Face Serum 30ml
+sunscren,sunscreen,0,1,1,1,1,Sunscreen SPF 50 PA+++ 50g
+sunglases,sunglasses,0,1,1,0,0,
+blutooth speker,speaker,0,1,1,1,1,Portable Bluetooth Speaker 10W
+gaming keybord,keyboard,0,1,1,1,1,"Mechanical Gaming Keyboard, RGB"
+wireless mous,mouse,1,1,1,0,1,Wi-Fi 6 Dual Band Router AX1800
+laptop bakpack,backpack,0,1,1,0,1,Student Laptop 14 inch 8GB/256GB
+beard trimer,trimmer,0,1,1,1,1,Cordless Beard Trimmer
+moisturizer cream,moisturiser,0,1,1,1,1,Daily Moisturiser Gel Cream 100g
+shampo,shampoo,1,1,1,1,1,Argan Oil Shampoo 340ml
+mens wallet,wallet,0,1,1,1,1,Men's Leather Wallet
+denim jaket,jacket,0,1,1,1,1,Men's Denim Jacket
+pillow,pillow,1,1,1,1,1,Memory Foam Pillow
+saree,saree,1,1,1,1,1,Silk Blend Saree with Zari Border
+kurtha,kurta,0,1,1,1,1,Women's Printed Anarkali Kurta Set
+power bank,power bank,1,1,1,1,1,20000mAh Fast-Charge Power Bank
+charger,charger,1,1,1,1,1,"65W GaN Fast Charger, 3 Ports"
+tv,tv,1,1,1,1,1,43 inch Full HD Smart LED TV
+jeens,jeans,0,0,0,0,0,
+lipbalm,lip balm,0,1,1,1,1,"SPF 15 Lip Balm, Pack of 2"
+silk sari,saree,0,1,1,1,1,Silk Blend Saree with Zari Border
+foam pilow,pillow,0,1,1,1,1,Memory Foam Pillow
+mobile charjer,charger,0,0,0,0,0,Compact 5G Smartphone 8GB/128GB
